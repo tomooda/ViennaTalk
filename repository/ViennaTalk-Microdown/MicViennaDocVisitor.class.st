@@ -55,9 +55,11 @@ MicViennaDocVisitor >> asViennaDoc: aStringOrDoc specification: aStringOrViennaD
 		        ifFalse: [ aStringOrViennaDocumentNode ].
 	^ String streamContents: [ :stream |
 			  self printHeaderWithSpec: spec on: stream.
-			  stream nextPutAll: (self visit: (aStringOrDoc isString
-						    ifTrue: [ Microdown parse: aStringOrDoc ]
-						    ifFalse: [ aStringOrDoc ])).
+			  stream nextPutAll: (self
+					   visit: (aStringOrDoc isString
+							    ifTrue: [ Microdown parse: aStringOrDoc ]
+							    ifFalse: [ aStringOrDoc ]);
+					   contents).
 			  self printFooterOn: stream ]
 ]
 

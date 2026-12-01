@@ -70,7 +70,9 @@ Class {
 		'microdownFileList',
 		'microdownNotebook',
 		'addMicrodownButton',
-		'removeMicrodownButton'
+		'removeMicrodownButton',
+		'renameMicrodownButton',
+		'exportMicrodownButton'
 	],
 	#classVars : [
 		'GreenSignalIcon',
@@ -986,12 +988,22 @@ ViennaRefactoringBrowser >> chooseExistingFileReference: aString extensions: anA
 { #category : 'user interface' }
 ViennaRefactoringBrowser >> chooseForSaveFileReference: aString extensions: anArrayOfString path: aFileReference [
 
-	| reference |
+	| directory basename reference presenter |
+	aFileReference ifNotNil: [
+			aFileReference isDirectory
+				ifTrue: [
+						directory := aFileReference.
+						basename := nil ]
+				ifFalse: [
+						directory := aFileReference parent.
+						basename := aFileReference basename ] ].
 	reference := nil.
-	StSaveFilePresenter new
+	presenter := StSaveFilePresenter new.
+	presenter
 		filter: (StCustomExtensionsFilter extensions: anArrayOfString);
-		defaultFolder:
-			(aFileReference ifNil: [ FileLocator viennaTalkDocumentDirectory ]);
+		defaultFolder: (directory ifNil: [ FileLocator viennaTalkDocumentDirectory ]).
+	basename ifNotNil: [ presenter nameText: basename ].
+	presenter
 		title: aString;
 		okAction: [ :ref | reference := ref ];
 		openModal.
@@ -1192,12 +1204,17 @@ ViennaRefactoringBrowser >> displayDefinition: aViennaNode [
 ViennaRefactoringBrowser >> documentationPageLayout [
 
 	^ SpPanedLayout newHorizontal
-		  positionOfSlider: 0.2;
+		  positionOfSlider: 0.3;
 		  add: (SpBoxLayout newVertical
 				   add: microdownFileList;
 				   add: (SpBoxLayout newHorizontal
-						    add: addMicrodownButton expand: false;
-						    add: removeMicrodownButton expand: false;
+						    add: addMicrodownButton expand: true;
+						    add: removeMicrodownButton expand: true;
+						    add: renameMicrodownButton expand: true;
+						    yourself)
+				   expand: false;
+				   add: (SpBoxLayout newHorizontal
+						    add: exportMicrodownButton expand: true;
 						    yourself)
 				   expand: false;
 				   yourself);
@@ -1498,6 +1515,30 @@ ViennaRefactoringBrowser >> executeRefactoring: aViennaRefactoring [
 			(result topLevelDefinition ifNil: [ categoryList selectedItem ]) ]
 ]
 
+{ #category : 'operations-documentation' }
+ViennaRefactoringBrowser >> exportMicrodownDocument [
+
+	self exportViennaDocHTML
+]
+
+{ #category : 'operations-documentation' }
+ViennaRefactoringBrowser >> exportViennaDocHTML [
+
+	microdownFileList selectedItem ifNotNil: [ :mdFile |
+			self specification ifNotNil: [ :specification |
+					(self
+						 chooseForSaveFileReference: 'Generate ViennaDoc HTML to...'
+						 extensions: #( 'html' )
+						 path: (mdFile withExtension: 'html')) ifNotNil: [ :htmlFile |
+							| html |
+							[ html := Microdown asViennaDoc: mdFile contents specification: specification ]
+								on: Exception
+								do: [ :ex | ^ self alert: 'Failed to generate HTML' ].
+							htmlFile
+								ensureDelete;
+								writeStreamDo: [ :stream | stream nextPutAll: html withPlatformLineEndings ] ] ] ]
+]
+
 { #category : 'accessing' }
 ViennaRefactoringBrowser >> fileReference: aFileReference [
 
@@ -1612,15 +1653,15 @@ ViennaRefactoringBrowser >> generateViennaDocSourceScript [
 
 	self specification ifNotNil: [ :specification |
 			(self
-				 chooseForSaveFileReference:
-				 'Generate ViennaDoc source script to...'
+				 chooseForSaveFileReference: 'Generate ViennaDoc source script to...'
 				 extensions: #( 'js' )
-				 path: FileLocator viennaTalkDocumentDirectory) ifNotNil: [ :file |
+				 path: (fileReference ifNotNil: [
+							  fileReference isDirectory
+								  ifTrue: [ fileReference / fileReference basename withExtension: 'js' ]
+								  ifFalse: [ fileReference withExtension: 'js' ] ])) ifNotNil: [ :file |
 					file
 						ensureDelete;
-						writeStreamDo: [ :stream |
-								stream nextPutAll:
-										specification asViennaDocScript withPlatformLineEndings ] ] ]
+						writeStreamDo: [ :stream | stream nextPutAll: specification asViennaDocScript withPlatformLineEndings ] ] ]
 ]
 
 { #category : 'private' }
@@ -2052,7 +2093,7 @@ ViennaRefactoringBrowser >> initialize [
 ]
 
 { #category : 'initialization' }
-ViennaRefactoringBrowser >> initializeDiscoursePagePresenters [
+ViennaRefactoringBrowser >> initializeDocumentationPagePresenters [
 
 	microdownFileList := self newTable
 		                     addColumn: (SpStringTableColumn title: 'file' evaluated: [ :ref | ref basename ]);
@@ -2067,6 +2108,14 @@ ViennaRefactoringBrowser >> initializeDiscoursePagePresenters [
 	removeMicrodownButton := self newButton
 		                         iconName: #remove;
 		                         action: [ self removeMicrodownDocument ];
+		                         yourself.
+	renameMicrodownButton := self newButton
+		                         iconName: #edit;
+		                         action: [ self renameMicrodownDocument ];
+		                         yourself.
+	exportMicrodownButton := self newButton
+		                         iconName: #publish;
+		                         action: [ self exportMicrodownDocument ];
 		                         yourself.
 	microdown := self newViennaMicrodown animation: animation.
 	microdownSource := self newText whenSubmitDo: [ :text | self microdownSourceAccepted ].
@@ -2411,7 +2460,7 @@ ViennaRefactoringBrowser >> initializePresenters [
 	super initializePresenters.
 	menuBar := self menuBar.
 	self initializeVdmPagePresenters.
-	self initializeDiscoursePagePresenters.
+	self initializeDocumentationPagePresenters.
 	self initializeEpiLogPagePresenters.
 	self initializeGitPagePresenters.
 	notebook := self newNotebook
@@ -3215,6 +3264,21 @@ ViennaRefactoringBrowser >> removeNarrative [
 			showsArtifactTimelineButton state: true ] ]
 ]
 
+{ #category : 'operations-documentation' }
+ViennaRefactoringBrowser >> renameMicrodownDocument [
+
+	microdownFileList selectedItem ifNotNil: [ :oldFileReference |
+			| basename ref |
+			[
+				(basename := self request: 'New filename' initialAnswer: oldFileReference basename title: 'Save as') ifNil: [ ^ self ].
+				ref := oldFileReference parent / basename withExtension: 'md'.
+				ref exists ] whileTrue: [ self alert: ref basename , ' already exists.' ].
+			oldFileReference copy renameTo: ref basename.
+			self updateMicrodownFileList.
+			microdownFileList selectItem: (microdownFileList items detect: [ :item | item fullPath = ref fullPath ] ifNone: [ nil ]).
+			self updateMicrodownSource ]
+]
+
 { #category : 'ui requests' }
 ViennaRefactoringBrowser >> request: request initialAnswer: initialAnwser title: title [
 
@@ -3346,15 +3410,10 @@ ViennaRefactoringBrowser >> saveAsDirectory [
 { #category : 'operations' }
 ViennaRefactoringBrowser >> saveAsFile [
 
-	(self
-		 chooseForSaveFileReference: 'File to save'
-		 extensions: #( 'vdmsl' )
-		 path: FileLocator viennaTalkDocumentDirectory) ifNotNil: [ :file |
+	(self chooseForSaveFileReference: 'File to save' extensions: #( 'vdmsl' ) path: fileReference) ifNotNil: [ :file |
 			file
 				ensureDeleteAll;
-				writeStreamDo: [ :stream |
-						stream nextPutAll:
-								(self source withLineEndings: OSPlatform current lineEnding) ].
+				writeStreamDo: [ :stream | stream nextPutAll: (self source withLineEndings: OSPlatform current lineEnding) ].
 			UIManager default message: 'Save to ' , file basename , '.'.
 			self fileReference: file.
 			self clearDirty ]
@@ -3606,7 +3665,11 @@ ViennaRefactoringBrowser >> updateDefinitionList [
 { #category : 'updating-documentation' }
 ViennaRefactoringBrowser >> updateDocumentationButtons [
 
-	removeMicrodownButton enabled: microdownFileList selectedItem notNil
+	| selected |
+	selected := microdownFileList selectedItem notNil.
+	removeMicrodownButton enabled: selected.
+	renameMicrodownButton enabled: selected.
+	exportMicrodownButton enabled: selected
 ]
 
 { #category : 'updating' }
@@ -3828,13 +3891,12 @@ ViennaRefactoringBrowser >> updateMicrodown [
 
 	| source |
 	source := microdownSource text asString.
-	microdown source ~= source ifTrue: [
-			[
-				microdown
-					text: '' asText;
-					color: (Color gray: 0.95);
-					source: microdownSource text asString;
-					color: Color white ] forkAt: Processor userBackgroundPriority ]
+	[
+		microdown
+			text: '' asText;
+			color: (Color gray: 0.95);
+			source: source;
+			color: Color white ] forkAt: Processor userBackgroundPriority
 ]
 
 { #category : 'updating-documentation' }

@@ -156,9 +156,8 @@ ViennaMicrodownPresenter >> source [
 { #category : 'api' }
 ViennaMicrodownPresenter >> source: aString [
 
-	source ~= aString ifTrue: [
-			source := aString.
-			self documentFromString: aString ]
+	source := aString.
+	self documentFromString: aString
 ]
 
 { #category : 'api - events' }
