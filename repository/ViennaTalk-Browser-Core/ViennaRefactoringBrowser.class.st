@@ -2468,7 +2468,7 @@ ViennaRefactoringBrowser >> initializePresenters [
 				            SpPresenter new
 					            layout: self vdmPageLayout;
 					            yourself ];
-		            addPageTitle: 'Discourse' provider: [
+		            addPageTitle: 'Documentation' provider: [
 			            SpPresenter new
 				            layout: self documentationPageLayout;
 				            yourself ];
