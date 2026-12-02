@@ -50,6 +50,7 @@ BaselineOfViennaTalk >> baseline: spec [
 		for: #common do: [
 				spec blessing: #baseline.
 				spec
+					baseline: 'SmoothScrolling' with: [ spec repository: 'github://DanielCech/PharoSmoothScrolling:main/src' ];
 					baseline: 'Fed' with: [ spec repository: 'github://tomooda/Fed:main/src' ];
 					baseline: 'HiDeHo' with: [ spec repository: 'github://tomooda/HiDeHo:main/src' ];
 					baseline: 'Microdown' with: [ spec repository: 'github://pillar-markup/Microdown:dev/src' ];
@@ -69,11 +70,11 @@ BaselineOfViennaTalk >> baseline: spec [
 					package: 'ViennaTalk-Engine-Core' with: [ spec requires: #( 'Fed' ) ];
 					package: 'ViennaTalk-Engine-Networking' with: [ spec requires: #( 'ViennaTalk-Engine-Core' ) ];
 					package: 'ViennaTalk-Browser-Core' with: [
-							spec requires:
-									#( 'ViennaTalk-AST-Core' 'ViennaTalk-Animation-Core' 'ViennaTalk-ExecutionTrace-Core' 'ViennaTalk-FRAM-Core'
-									   'ViennaTalk-Launcher-Core' 'ViennaTalk-Mutation-Core' 'ViennaTalk-Parser-Core' 'ViennaTalk-Parser-Formatters'
-									   'ViennaTalk-Parser-Highlighters' 'ViennaTalk-Refactoring-Core' 'ViennaTalk-Slicing-Core' 'ViennaTalk-Transpiler-Core'
-									   'ViennaTalk-Type-Core' 'ViennaTalk-Value-Core' 'HiDeHo' ) ] ];
+							spec requires: #( 'SmoothScrolling' 'ViennaTalk-AST-Core' 'ViennaTalk-Animation-Core' 'ViennaTalk-ExecutionTrace-Core'
+									   'ViennaTalk-FRAM-Core' 'ViennaTalk-Launcher-Core' 'ViennaTalk-Mutation-Core' 'ViennaTalk-Parser-Core'
+									   'ViennaTalk-Parser-Formatters' 'ViennaTalk-Parser-Highlighters' 'ViennaTalk-Refactoring-Core'
+									   'ViennaTalk-Slicing-Core' 'ViennaTalk-Transpiler-Core' 'ViennaTalk-Type-Core' 'ViennaTalk-Value-Core'
+									   'HiDeHo' ) ] ];
 		package: 'ViennaTalk-Engine-Tests' with: [ spec requires: #( 'ViennaTalk-Engine-Core' ) ];
 		package: 'ViennaTalk-ExecutionTrace-Core' with: [
 			spec requires:
