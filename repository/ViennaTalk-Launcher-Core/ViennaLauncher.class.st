@@ -15,6 +15,9 @@ Class {
 		'Font',
 		'MultiWindowMode'
 	],
+	#pools : [
+		'SDL2Constants'
+	],
 	#category : 'ViennaTalk-Launcher-Core',
 	#package : 'ViennaTalk-Launcher-Core'
 }
@@ -308,10 +311,16 @@ ViennaLauncher class >> showSettingBrowser [
 
 { #category : 'class initialization' }
 ViennaLauncher class >> startUp [
+
 	FreeTypeFontProvider current updateFromSystem.
 	self loadSettings.
-	(Smalltalk isInteractiveGraphic and: [ self isDeployed not ])
-		ifTrue: [ self open ]
+	[
+		| osWindow |
+		osWindow := self currentWorld worldState worldRenderer osWindow.
+		(osWindow getFlags bitAnd: SDL_WINDOW_MAXIMIZED) = 0 ifTrue: [ osWindow maximize ] ]
+		on: Exception
+		do: [ :ex | ex return: nil ].
+	(Smalltalk isInteractive and: [ self isDeployed not ]) ifTrue: [ self open ]
 ]
 
 { #category : 'resources' }
