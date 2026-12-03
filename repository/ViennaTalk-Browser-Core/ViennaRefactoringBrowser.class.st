@@ -72,7 +72,8 @@ Class {
 		'addMicrodownButton',
 		'removeMicrodownButton',
 		'renameMicrodownButton',
-		'exportMicrodownButton'
+		'exportMicrodownButton',
+		'openViennaDocButton'
 	],
 	#classVars : [
 		'GreenSignalIcon',
@@ -1214,7 +1215,7 @@ ViennaRefactoringBrowser >> documentationPageLayout [
 						    yourself)
 				   expand: false;
 				   add: (SpBoxLayout newHorizontal
-						    add: exportMicrodownButton expand: true;
+						    add: openViennaDocButton expand: true;
 						    yourself)
 				   expand: false;
 				   yourself);
@@ -1525,13 +1526,10 @@ ViennaRefactoringBrowser >> exportMicrodownDocument [
 ViennaRefactoringBrowser >> exportViennaDocHTML [
 
 	microdownFileList selectedItem ifNotNil: [ :mdFile |
-			self specification ifNotNil: [ :specification |
-					(self
-						 chooseForSaveFileReference: 'Generate ViennaDoc HTML to...'
-						 extensions: #( 'html' )
-						 path: (mdFile withExtension: 'html')) ifNotNil: [ :htmlFile |
+			self htmlsDirectoryDo: [ :htmls |
+					(htmls / mdFile basename withExtension: 'html') ifNotNil: [ :htmlFile |
 							| html |
-							[ html := Microdown asViennaDoc: mdFile contents specification: specification ]
+							[ html := Microdown asViennaDoc: mdFile contents sourceJsUrl: fileReference basename , '.js' ]
 								on: Exception
 								do: [ :ex | ^ self alert: 'Failed to generate HTML' ].
 							htmlFile
@@ -2048,6 +2046,16 @@ ViennaRefactoringBrowser >> highlightSourceText [
 		                      Processor userBackgroundPriority
 ]
 
+{ #category : 'accessing' }
+ViennaRefactoringBrowser >> htmlsDirectoryDo: aBlock [
+
+	^ fileReference ifNotNil: [
+			  fileReference isDirectory ifTrue: [
+					  aBlock value: ((fileReference / 'htmls')
+							   ensureCreateDirectory;
+							   yourself) ] ]
+]
+
 { #category : 'operations-git' }
 ViennaRefactoringBrowser >> icebergRepositoryDo: aBlock [
 
@@ -2103,18 +2111,32 @@ ViennaRefactoringBrowser >> initializeDocumentationPagePresenters [
 		                     yourself.
 	addMicrodownButton := self newButton
 		                      iconName: #add;
+		                      label: 'New';
+		                      help: 'Create a new .md document';
 		                      action: [ self addMicrodownDocument ];
 		                      yourself.
 	removeMicrodownButton := self newButton
 		                         iconName: #remove;
+		                         label: 'Remove';
+		                         help: 'Remove the selected document';
 		                         action: [ self removeMicrodownDocument ];
 		                         yourself.
 	renameMicrodownButton := self newButton
 		                         iconName: #edit;
+		                         label: 'Rename';
+		                         help: 'Rename the selected document';
 		                         action: [ self renameMicrodownDocument ];
 		                         yourself.
+	openViennaDocButton := self newButton
+		                       iconName: #remote;
+		                       label: 'Open';
+		                       help: 'Open the document on WWW browser';
+		                       action: [ self openViennaDocHTML ];
+		                       yourself.
 	exportMicrodownButton := self newButton
 		                         iconName: #publish;
+		                         label: 'Publish';
+		                         help: 'Generate .html file';
 		                         action: [ self exportMicrodownDocument ];
 		                         yourself.
 	microdown := self newViennaMicrodown animation: animation.
@@ -2837,7 +2859,17 @@ ViennaRefactoringBrowser >> microdownSourceAccepted [
 					self epiLogDiscourse: content filename: ref basename ].
 			self updateMicrodownFileList.
 			microdownFileList selectItem: (microdownFileList items detect: [ :item | item fullPath = ref fullPath ] ifNone: [ nil ]) ].
-	self microdownSourceChanged
+	self microdownSourceChanged.
+	self htmlsDirectoryDo: [ :htmls |
+			(htmls / ref basename withExtension: 'html') ifNotNil: [ :htmlFile |
+					| html |
+					[
+						html := Microdown asViennaDoc: ref contents sourceJsUrl: fileReference basename , '.js'.
+						htmlFile
+							ensureDelete;
+							writeStreamDo: [ :stream | stream nextPutAll: html withPlatformLineEndings ] ]
+						on: Exception
+						do: [ :ex |  ] ] ]
 ]
 
 { #category : 'updating-documentation' }
@@ -3014,6 +3046,12 @@ ViennaRefactoringBrowser >> openGitCommitMenu [
 					 action: [ self gitCommitAndPush ] ] ]) openWithSpecAtPointer
 ]
 
+{ #category : 'operations-documentation' }
+ViennaRefactoringBrowser >> openHtmls [
+
+	self htmlsDirectoryDo: [ :ref | self openUrl: ref absolutePath asZnUrl ]
+]
+
 { #category : 'interface opening' }
 ViennaRefactoringBrowser >> openInExternalWindow [
 
@@ -3039,6 +3077,40 @@ ViennaRefactoringBrowser >> openReaderList: aViennaNode [
 		selectPageIndex: vdmNotebook pages size
 ]
 
+{ #category : 'operations-documentation' }
+ViennaRefactoringBrowser >> openUrl: aZnUrlOrString [
+
+	| platform |
+	platform := OSPlatform current.
+	platform isMacOS ifTrue: [ ^ self openUrl_macOS: aZnUrlOrString ].
+	platform isLinux ifTrue: [ ^ self openUrl_linux: aZnUrlOrString ].
+	platform isWindows ifTrue: [ ^ self openUrl_windows: aZnUrlOrString ]
+]
+
+{ #category : 'operations-documentation' }
+ViennaRefactoringBrowser >> openUrl_linux: aZnUrlOrString [
+
+	| urlString |
+	urlString := aZnUrlOrString asString.
+	LibC system: 'xdg-open "' , urlString , '"'
+]
+
+{ #category : 'operations-documentation' }
+ViennaRefactoringBrowser >> openUrl_macOS: aZnUrlOrString [
+
+	| urlString |
+	urlString := aZnUrlOrString asString.
+	LibC system: 'open "' , urlString , '"'
+]
+
+{ #category : 'operations-documentation' }
+ViennaRefactoringBrowser >> openUrl_windows: aZnUrlOrString [
+
+	| urlString |
+	urlString := aZnUrlOrString asString.
+	LibC system: 'start "" "' , urlString , '"'
+]
+
 { #category : 'operations-references' }
 ViennaRefactoringBrowser >> openValueReferenceList: aViennaNode [
 
@@ -3051,6 +3123,22 @@ ViennaRefactoringBrowser >> openValueReferenceList: aViennaNode [
 				 beCloseable;
 				 yourself);
 		selectPageIndex: vdmNotebook pages size
+]
+
+{ #category : 'operations-documentation' }
+ViennaRefactoringBrowser >> openViennaDocHTML [
+
+	microdownFileList selectedItem ifNotNil: [ :mdFile |
+			self specification ifNotNil: [ :specification |
+					(FileReference newTempFilePrefix: 'ViennaDoc' suffix: '.html') ifNotNil: [ :htmlFile |
+							| html |
+							[ html := Microdown asViennaDoc: mdFile contents specification: specification ]
+								on: Exception
+								do: [ :ex | ^ self alert: 'Failed to generate HTML' ].
+							htmlFile
+								ensureDelete;
+								writeStreamDo: [ :stream | stream nextPutAll: html withPlatformLineEndings ].
+							self openUrl: htmlFile absolutePath asZnUrl ] ] ]
 ]
 
 { #category : 'operations-references' }
@@ -3247,7 +3335,8 @@ ViennaRefactoringBrowser >> removeMicrodownDocument [
 			ref isFile ifTrue: [
 					(self confirm: 'Delete ' , ref basename , '?' label: 'Confirm to delete') = true ifTrue: [
 							ref delete.
-							self updateMicrodownFileList ] ] ]
+							self updateMicrodownFileList ] ].
+			self htmlsDirectoryDo: [ :htmls | (htmls / ref basename withExtension: 'html') ensureDelete ] ]
 ]
 
 { #category : 'operations-epiLog' }
@@ -3276,7 +3365,10 @@ ViennaRefactoringBrowser >> renameMicrodownDocument [
 			oldFileReference copy renameTo: ref basename.
 			self updateMicrodownFileList.
 			microdownFileList selectItem: (microdownFileList items detect: [ :item | item fullPath = ref fullPath ] ifNone: [ nil ]).
-			self updateMicrodownSource ]
+			self updateMicrodownSource.
+			self htmlsDirectoryDo: [ :htmls |
+					(htmls / oldFileReference basename withExtension: 'html') ifExists: [ :htmlFile |
+						htmlFile renameTo: (ref withExtension: 'html') basename ] ] ]
 ]
 
 { #category : 'ui requests' }
@@ -3354,25 +3446,24 @@ ViennaRefactoringBrowser >> runMutationTesting [
 ViennaRefactoringBrowser >> save [
 
 	fileReference ifNotNil: [ :ref |
-		ref isDirectory
-			ifTrue: [
-				(ref filesMatching: '*.vdmsl') do: [ :file | file ensureDeleteAll ].
-				self specification modulesDo: [ :moduleNode |
-					| file |
-					file := ref / moduleNode identifier withExtension: 'vdmsl'.
-					file
-						ensureDeleteAll;
-						writeStreamDo: [ :stream |
-							stream nextPutAll:
-									((ViennaVDMFormatter format: moduleNode) withLineEndings:
-											 OSPlatform current lineEnding) ] ] ]
-			ifFalse: [
-				ref
-					ensureDeleteAll;
-					writeStreamDo: [ :stream |
-						stream nextPutAll:
-								(self source withLineEndings: OSPlatform current lineEnding) ] ].
-		self clearDirty ]
+			ref isDirectory
+				ifTrue: [
+						(ref filesMatching: '*.vdmsl') do: [ :file | file ensureDeleteAll ].
+						self specification modulesDo: [ :moduleNode |
+								| file |
+								file := ref / moduleNode identifier withExtension: 'vdmsl'.
+								file
+									ensureDeleteAll;
+									writeStreamDo: [ :stream |
+										stream nextPutAll: ((ViennaVDMFormatter format: moduleNode) withLineEndings: OSPlatform current lineEnding) ] ].
+						self htmlsDirectoryDo: [ :htmls |
+								(htmls / ref basename withExtension: 'js') writeStreamDo: [ :stream |
+									stream nextPutAll: animation specification asViennaDocScript withPlatformLineEndings ] ] ]
+				ifFalse: [
+						ref
+							ensureDeleteAll;
+							writeStreamDo: [ :stream | stream nextPutAll: (self source withLineEndings: OSPlatform current lineEnding) ] ].
+			self clearDirty ]
 ]
 
 { #category : 'operations' }

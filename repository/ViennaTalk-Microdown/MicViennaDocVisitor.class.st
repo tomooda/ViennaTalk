@@ -39,10 +39,12 @@ MicViennaDocVisitor >> asViennaDoc: aStringOrDoc sourceJs: aString [
 MicViennaDocVisitor >> asViennaDoc: aStringOrDoc sourceJsUrl: aString [
 
 	^ String streamContents: [ :stream |
-			  self printHeaderFor: aString on: stream.
-			  stream nextPutAll: (self visit: (aStringOrDoc isString
-						    ifTrue: [ Microdown parse: aStringOrDoc ]
-						    ifFalse: [ aStringOrDoc ])).
+			  self printHeaderFor: aString asString on: stream.
+			  stream nextPutAll: (self
+					   visit: (aStringOrDoc isString
+							    ifTrue: [ Microdown parse: aStringOrDoc ]
+							    ifFalse: [ aStringOrDoc ]);
+					   contents).
 			  self printFooterOn: stream ]
 ]
 
