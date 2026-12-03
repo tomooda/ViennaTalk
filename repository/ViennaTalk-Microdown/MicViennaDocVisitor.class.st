@@ -1,16 +1,13 @@
 Class {
 	#name : 'MicViennaDocVisitor',
 	#superclass : 'MicHTMLVisitor',
+	#instVars : [
+		'needsViennaDoc'
+	],
 	#category : 'ViennaTalk-Microdown-Microdown',
 	#package : 'ViennaTalk-Microdown',
 	#tag : 'Microdown'
 }
-
-{ #category : 'operations' }
-MicViennaDocVisitor class >> asViennaDoc: aStringOrDoc sourceJs: aString [
-
-	^ self new asViennaDoc: aStringOrDoc sourceJs: aString
-]
 
 { #category : 'operations' }
 MicViennaDocVisitor class >> asViennaDoc: aStringOrDoc sourceJsUrl: aString [
@@ -25,19 +22,22 @@ MicViennaDocVisitor class >> asViennaDoc: aStringOrDoc specification: aStringOrV
 ]
 
 { #category : 'operations' }
-MicViennaDocVisitor >> asViennaDoc: aStringOrDoc sourceJs: aString [
+MicViennaDocVisitor >> asHTML: aStringOrDoc [
 
 	^ String streamContents: [ :stream |
-			  self printHeaderWith: aString on: stream.
-			  stream nextPutAll: (self visit: (aStringOrDoc isString
-						    ifTrue: [ Microdown parse: aStringOrDoc ]
-						    ifFalse: [ aStringOrDoc ])).
+			  self printHeaderOn: stream.
+			  stream nextPutAll: (self
+					   visit: (aStringOrDoc isString
+							    ifTrue: [ Microdown parse: aStringOrDoc ]
+							    ifFalse: [ aStringOrDoc ]);
+					   contents).
 			  self printFooterOn: stream ]
 ]
 
 { #category : 'operations' }
 MicViennaDocVisitor >> asViennaDoc: aStringOrDoc sourceJsUrl: aString [
 
+	needsViennaDoc ifFalse: [ ^ self asHTML: aStringOrDoc ].
 	^ String streamContents: [ :stream |
 			  self printHeaderFor: aString asString on: stream.
 			  stream nextPutAll: (self
@@ -52,6 +52,7 @@ MicViennaDocVisitor >> asViennaDoc: aStringOrDoc sourceJsUrl: aString [
 MicViennaDocVisitor >> asViennaDoc: aStringOrDoc specification: aStringOrViennaDocumentNode [
 
 	| spec |
+	needsViennaDoc ifFalse: [ ^ self asHTML: aStringOrDoc ].
 	spec := aStringOrViennaDocumentNode isString
 		        ifTrue: [ ViennaVDMParser new parse: aStringOrViennaDocumentNode ]
 		        ifFalse: [ aStringOrViennaDocumentNode ].
@@ -63,6 +64,13 @@ MicViennaDocVisitor >> asViennaDoc: aStringOrDoc specification: aStringOrViennaD
 							    ifFalse: [ aStringOrDoc ]);
 					   contents).
 			  self printFooterOn: stream ]
+]
+
+{ #category : 'initialization' }
+MicViennaDocVisitor >> initialize [
+
+	super initialize.
+	needsViennaDoc := false
 ]
 
 { #category : 'accessing' }
@@ -84,6 +92,16 @@ MicViennaDocVisitor >> printHeaderFor: aString on: aStream [
 		nextPutAll: aString;
 		nextPutAll: '"></script>
 </head>
+<body>';
+		cr
+]
+
+{ #category : 'private' }
+MicViennaDocVisitor >> printHeaderOn: aStream [
+
+	aStream
+		nextPutAll: '<!DOCTYPE html>
+<html>
 <body>';
 		cr
 ]
@@ -142,7 +160,8 @@ MicViennaDocVisitor >> visitViennaEval: aMicViennaEvalBlock [
 	code with: aMicViennaEvalBlock body.
 	canvas
 		nextPutAll: '<br>';
-		newLine
+		newLine.
+	needsViennaDoc := true
 ]
 
 { #category : 'visiting' }
@@ -164,7 +183,8 @@ MicViennaDocVisitor >> visitViennaExec: aMicViennaExecBlock [
 	code with: aMicViennaExecBlock body.
 	canvas
 		nextPutAll: '<br>';
-		newLine
+		newLine.
+	needsViennaDoc := true
 ]
 
 { #category : 'visiting' }
@@ -184,7 +204,8 @@ MicViennaDocVisitor >> visitViennaSource: aMicViennaSourceBlock [
 	code with: [ ].
 	canvas
 		nextPutAll: '<br>';
-		newLine
+		newLine.
+	needsViennaDoc := true
 ]
 
 { #category : 'visiting' }
@@ -203,5 +224,6 @@ MicViennaDocVisitor >> visitViennaWatch: aMicViennaWatchBlock [
 	code with: aMicViennaWatchBlock body.
 	canvas
 		nextPutAll: '<br>';
-		newLine
+		newLine.
+	needsViennaDoc := true
 ]
