@@ -37,9 +37,16 @@ MicViennaDocVisitor >> asHTML: aStringOrDoc [
 { #category : 'operations' }
 MicViennaDocVisitor >> asViennaDoc: aStringOrDoc sourceJsUrl: aString [
 
-	needsViennaDoc ifFalse: [ ^ self asHTML: aStringOrDoc ].
+	| body |
+	body := self
+		        visit: (aStringOrDoc isString
+				         ifTrue: [ Microdown parse: aStringOrDoc ]
+				         ifFalse: [ aStringOrDoc ]);
+		        contents.
 	^ String streamContents: [ :stream |
-			  self printHeaderFor: aString asString on: stream.
+			  needsViennaDoc
+				  ifTrue: [ self printHeaderFor: aString asString on: stream ]
+				  ifFalse: [ self printHeaderOn: stream ].
 			  stream nextPutAll: (self
 					   visit: (aStringOrDoc isString
 							    ifTrue: [ Microdown parse: aStringOrDoc ]
@@ -51,18 +58,22 @@ MicViennaDocVisitor >> asViennaDoc: aStringOrDoc sourceJsUrl: aString [
 { #category : 'operations' }
 MicViennaDocVisitor >> asViennaDoc: aStringOrDoc specification: aStringOrViennaDocumentNode [
 
-	| spec |
-	needsViennaDoc ifFalse: [ ^ self asHTML: aStringOrDoc ].
-	spec := aStringOrViennaDocumentNode isString
-		        ifTrue: [ ViennaVDMParser new parse: aStringOrViennaDocumentNode ]
-		        ifFalse: [ aStringOrViennaDocumentNode ].
+	| body |
+	body := self
+		        visit: (aStringOrDoc isString
+				         ifTrue: [ Microdown parse: aStringOrDoc ]
+				         ifFalse: [ aStringOrDoc ]);
+		        contents.
 	^ String streamContents: [ :stream |
-			  self printHeaderWithSpec: spec on: stream.
-			  stream nextPutAll: (self
-					   visit: (aStringOrDoc isString
-							    ifTrue: [ Microdown parse: aStringOrDoc ]
-							    ifFalse: [ aStringOrDoc ]);
-					   contents).
+			  needsViennaDoc
+				  ifTrue: [
+						  | spec |
+						  spec := aStringOrViennaDocumentNode isString
+							          ifTrue: [ ViennaVDMParser new parse: aStringOrViennaDocumentNode ]
+							          ifFalse: [ aStringOrViennaDocumentNode ].
+						  self printHeaderWithSpec: spec on: stream ]
+				  ifFalse: [ self printHeaderOn: stream ].
+			  stream nextPutAll: body.
 			  self printFooterOn: stream ]
 ]
 
