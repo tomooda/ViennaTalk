@@ -110,7 +110,7 @@ ViennaDoc.evalShow = async function(node, expression, prestates, poststates, dia
 };
 
 ViennaDoc.valueShow = async function(node, expression, module = "DEFAULT") {
-    const result = await ViennaDoc.eval(expression, {}, diagrams, [], module);
+    const result = await ViennaDoc.eval(expression, {}, [], module);
     let text = "";
     if (!result.message) {
         text = ` \u261E ${result.value}`;
